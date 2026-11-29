@@ -68,7 +68,7 @@ bidx=[g.index for g in m.vertex_groups if brazo(g.name)]
 for v in me.vertices:
     ab[v.index]=sum(gg.weight for gg in v.groups if gg.group in bidx)
 bm=bmesh.new();bm.from_mesh(me)
-malas=[f for f in bm.faces if (max(ab[v.index] for v in f.verts)-min(ab[v.index] for v in f.verts))>float(args[2])]
+malas=[f for f in bm.faces if f.calc_center_median().z<0.71 and (max(ab[v.index] for v in f.verts)-min(ab[v.index] for v in f.verts))>float(args[2])]
 print('caras puente',len(malas))
 bmesh.ops.delete(bm,geom=malas,context='FACES_ONLY');bm.to_mesh(me);bm.free();me.update()
 me.polygons.foreach_set('use_smooth',[True]*len(me.polygons))

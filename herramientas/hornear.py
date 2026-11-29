@@ -43,8 +43,15 @@ top, bot = filas.min(), filas.max(); izq, der = cols.min(), cols.max()
 s = (bot - top) / 1.0
 xmodel = (X.max() + X.min()) / 2
 cxi = (izq + der) / 2
+import os
+MI=float(os.environ.get('MENTON_IMG','0')); MM=float(os.environ.get('MENTON_MOD','0'))
 def a_img(x, y):
-    return cxi + (x - xmodel) * s, bot - y * s
+    px, py = cxi + (x - xmodel) * s, bot - y * s
+    if MI and MM:
+        d = MM - MI   # >0: el mentón del modelo está más abajo que el de la imagen
+        k = np.clip((py - top) / (MM - top), 0, 1) * np.clip(1 - (py - MM) / 30.0, 0, 1)
+        py = py - d * k
+    return px, py
 print('figura en imagen', top, bot, izq, der, 'escala', s, 'ancho modelo px', (X.max() - X.min()) * s, 'ancho img', der - izq)
 # máscara erosionada (no tomar el borde blanco)
 from PIL import ImageFilter
@@ -91,7 +98,7 @@ zt = np.full((T, T), -9.0, np.float32)
 degen = [0]
 for k, f in enumerate(F):
     cab = Y[f].mean() > 0.74
-    w_n = np.clip((nz[k] - (0.3 if cab else 0.15)) / (0.35 if cab else 0.4), 0, 1); w_n = w_n * w_n * (3 - 2 * w_n)
+    w_n = np.clip((nz[k] - (0.08 if cab else 0.15)) / (0.3 if cab else 0.4), 0, 1); w_n = w_n * w_n * (3 - 2 * w_n)
     if w_n <= 0: continue
     us, vs = U[f], Vv[f]
     x0, x1 = int(max(0, np.floor(us.min()) - 1)), int(min(T - 1, np.ceil(us.max()) + 1))

@@ -620,7 +620,7 @@ const ROPA={
  Martín:{top:'camiseta',topC:0x2f7f9f,bottom:'jeans',bottomC:0x3a4a5e,zapC:0x2a2a2a},
  Clara:{top:'camisa',topC:0xf4ebe0,bottom:'falda',bottomC:0xb8653a,zapC:0xf2f2f2},
  Pablo:{top:'hoodie',topC:0x5f8f52,bottom:'pantalon',bottomC:0x4a4a4e,zapC:0x2a2a2a}};
-gente.forEach(d=>{if(ROPA[d.nombre])d.ropa=ROPA[d.nombre];});{const e=gente.find(x=>x.nombre==='Elena');if(e){e.peloEstilo='larga';e.pelo=0x5a341c;e.flequillo=false;e.modelo='modelos/elena-anim.glb';}}
+gente.forEach(d=>{if(ROPA[d.nombre])d.ropa=ROPA[d.nombre];});{const e=gente.find(x=>x.nombre==='Elena');if(e){e.peloEstilo='larga';e.pelo=0x5a341c;e.flequillo=false;e.modelo='modelos/elena-anim.glb?v=2';}}
 const personas=[];const R0=2.3;
 gente.forEach((d,i)=>{d.chispa=clamp(d.chispa||75,0,100);d.energia=60+Math.random()*40;d.hambre=Math.random()*40;d.animoh=60+Math.random()*40;d.memoria=d.memoria||[];d.pensamientos=d.pensamientos||[];d.fe=45+Math.random()*30;d.devFalso=0;d.alturaAdulta=d.altura;d.creencia=d.fe>=55?'el Creador':'duda';d.hijos=[];d.parejaId=null;d.edadVirtual=d.edad;d.ultimoRecuerdoT=0;
   const a=d.modelo?avatarConModelo(d):buildAvatar(d);a.group.scale.setScalar(0.78*d.altura);const ang=(i/gente.length)*Math.PI*2+0.4;const p={a,d,nombre:d.nombre,x:Math.cos(ang)*R0,z:Math.sin(ang)*R0,yaw:Math.atan2(-Math.cos(ang),-Math.sin(ang))+Math.PI/2,estado:'quieto',t:1+Math.random()*4,vel:0,vmax:0.75+Math.random()*0.3,tx:0,tz:0,atasco:0,habla:false,escucha:false,mira:null,miraT:0,pareja:null,bub:null,edadPantalla:d.edad};
