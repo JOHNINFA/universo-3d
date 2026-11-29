@@ -38,6 +38,7 @@ canvas{display:block;touch-action:none}
 <script type="module">
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 window.THREE=THREE;
 /* ============================================================
    UNIVERSO DE MUNDOS — archivo único, sin build; Three.js local (node_modules, versión fija 0.187.0; CDN alternativo: https://unpkg.com/three@0.160.0/build/three.module.js)
@@ -439,6 +440,7 @@ function cargarModelo(url){
     geo.translate(-cx,-bb.min.y,-cz);geo.scale(1/alto,1/alto,1/alto);
     if(!geo.attributes.normal)geo.computeVertexNormals();
     const mapa=malla.material.map;
+    if(gl.animations&&gl.animations.length)return ok({gl,mapa,animado:true});
     ok({geo,mapa,pix:leerTextura(mapa)});
   },undefined,mal));
   return MODELOS[url];
@@ -533,6 +535,7 @@ function avatarConModelo(d){
   const caja=new THREE.Box3().setFromObject(a.group),alto=(caja.max.y-caja.min.y)*0.98;
   let vivo=null;
   cargarModelo(d.modelo).then(base=>{
+    if(base.animado){vivo=animarModelo(a,base,alto);return;}
     const {geo,mat}=rigModelo(base),{B,huesos}=esqueleto();
     const sk=new THREE.SkinnedMesh(geo,mat);sk.scale.setScalar(alto);sk.castShadow=true;sk.frustumCulled=false;sk.add(B.root);sk.bind(new THREE.Skeleton(huesos));
     
@@ -553,8 +556,37 @@ function avatarConModelo(d){
         B['knee'+S].rotation.set(p.rodilla.rotation.x*0.6,0,0);B['ank'+S].rotation.set(p.tobillo.rotation.x*0.6,0,0);}
     };
   }).catch(e=>console.warn('Modelo 3D no disponible, queda el avatar de formas:',d.modelo,e&&e.message));
-  const up=a.update;a.update=(dt,t,s)=>{up(dt,t,s);if(vivo)vivo();};
+  const up=a.update;a.update=(dt,t,s)=>{up(dt,t,s);if(vivo)vivo(dt,s||{});};
   return a;
+}
+/* Modelo con esqueleto Mixamo y animaciones de captura de movimiento (respirar, hablar, saludar, caminar...).
+   Se elige la animación según lo que hace el personaje y se pasa de una a otra con fundido suave. */
+function animarModelo(a,base,alto){
+  const esc=SkeletonUtils.clone(base.gl.scene);esc.scale.setScalar(alto);
+  let cabeza=null;
+  esc.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;const m0=o.material;
+      o.material=new THREE.MeshStandardMaterial({map:m0.map,roughness:0.72,metalness:0,emissive:0xffffff,emissiveMap:m0.map,emissiveIntensity:0.32,side:THREE.DoubleSide});}
+    if(o.isBone&&/Head$/.test(o.name))cabeza=o;});
+  a.group.traverse(o=>{if(o.isMesh)o.visible=false;});
+  a.group.add(esc);
+  const mixer=new THREE.AnimationMixer(esc),acc={};
+  for(const c0 of base.gl.animations){const c=c0.clone();
+    for(const tr of c.tracks)if(/Hips\.position$/.test(tr.name)){const v=tr.values,x0=v[0],z0=v[2];for(let i=0;i<v.length;i+=3){v[i]=x0;v[i+2]=z0;}}
+    acc[c.name]=mixer.clipAction(c);}
+  let actual=null,quieto=0,idleSig='idle';
+  const pasar=(n,f=0.45)=>{const ac=acc[n];if(!ac||actual===ac)return;ac.reset().setEffectiveWeight(1).play();if(actual)actual.crossFadeTo(ac,f,false);actual=ac;};
+  const azar=()=>{const r=Math.random();return r<0.45?'idle':r<0.65?'feliz':r<0.85?'mirar':'pensar';};
+  pasar('idle',0);mixer.update(Math.random()*5);
+  const H=a.huesos;
+  return(dt,s)=>{
+    const vel=s.velocidad||0;let n;
+    if(s.saluda)n='saludo';else if(vel>0.08)n='caminar';else if(s.habla)n='hablar';else if(s.escucha)n='asentir';
+    else{quieto-=dt;if(quieto<=0||!actual||!['idle','feliz','mirar','pensar'].includes(actual.getClip().name)){quieto=5+Math.random()*7;idleSig=azar();}n=idleSig;}
+    if(acc[n])pasar(n);
+    if(acc.caminar)acc.caminar.timeScale=Math.max(0.5,Math.min(1.5,vel/0.8));
+    mixer.update(dt);
+    if(cabeza&&H.cabeza){const c=H.cabeza.rotation;cabeza.rotateY(c.y*0.6);cabeza.rotateX(c.x*0.4);}
+  };
 }
 function lerp(a,b,t){return a+(b-a)*t;}
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x02030a);const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,0.05,9000);
@@ -588,7 +620,7 @@ const ROPA={
  Martín:{top:'camiseta',topC:0x2f7f9f,bottom:'jeans',bottomC:0x3a4a5e,zapC:0x2a2a2a},
  Clara:{top:'camisa',topC:0xf4ebe0,bottom:'falda',bottomC:0xb8653a,zapC:0xf2f2f2},
  Pablo:{top:'hoodie',topC:0x5f8f52,bottom:'pantalon',bottomC:0x4a4a4e,zapC:0x2a2a2a}};
-gente.forEach(d=>{if(ROPA[d.nombre])d.ropa=ROPA[d.nombre];});{const e=gente.find(x=>x.nombre==='Elena');if(e){e.peloEstilo='larga';e.pelo=0x5a341c;e.flequillo=false;e.modelo='modelos/elena.glb';}}
+gente.forEach(d=>{if(ROPA[d.nombre])d.ropa=ROPA[d.nombre];});{const e=gente.find(x=>x.nombre==='Elena');if(e){e.peloEstilo='larga';e.pelo=0x5a341c;e.flequillo=false;e.modelo='modelos/elena-anim.glb';}}
 const personas=[];const R0=2.3;
 gente.forEach((d,i)=>{d.chispa=clamp(d.chispa||75,0,100);d.energia=60+Math.random()*40;d.hambre=Math.random()*40;d.animoh=60+Math.random()*40;d.memoria=d.memoria||[];d.pensamientos=d.pensamientos||[];d.fe=45+Math.random()*30;d.devFalso=0;d.alturaAdulta=d.altura;d.creencia=d.fe>=55?'el Creador':'duda';d.hijos=[];d.parejaId=null;d.edadVirtual=d.edad;d.ultimoRecuerdoT=0;
   const a=d.modelo?avatarConModelo(d):buildAvatar(d);a.group.scale.setScalar(0.78*d.altura);const ang=(i/gente.length)*Math.PI*2+0.4;const p={a,d,nombre:d.nombre,x:Math.cos(ang)*R0,z:Math.sin(ang)*R0,yaw:Math.atan2(-Math.cos(ang),-Math.sin(ang))+Math.PI/2,estado:'quieto',t:1+Math.random()*4,vel:0,vmax:0.75+Math.random()*0.3,tx:0,tz:0,atasco:0,habla:false,escucha:false,mira:null,miraT:0,pareja:null,bub:null,edadPantalla:d.edad};
